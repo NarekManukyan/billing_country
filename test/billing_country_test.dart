@@ -474,5 +474,237 @@ void main() {
         BillingCountry.defaultPlayStoreCountries,
       );
     });
+
+    test('applies the App Store list too', () async {
+      final bool ok = await BillingCountry.updateFromRemote(
+        () async => '{"appStore":["us","ca"]}',
+      );
+      expect(ok, isTrue);
+      expect(BillingCountry.appStoreSupportedCountries, <String>{'US', 'CA'});
+    });
+
+    test('tolerates surrounding whitespace around a JSON object', () async {
+      final bool ok = await BillingCountry.updateFromRemote(
+        () async => '   {"playStore":["br"]}   ',
+      );
+      expect(ok, isTrue);
+      expect(BillingCountry.playStoreSupportedCountries, <String>{'BR'});
+    });
+
+    test('returns false for a valid object with no recognized keys', () async {
+      final bool ok = await BillingCountry.updateFromRemote(
+        () async => '{"foo":1,"bar":["US"]}',
+      );
+      expect(ok, isFalse);
+      expect(
+        BillingCountry.playStoreSupportedCountries,
+        BillingCountry.defaultPlayStoreCountries,
+      );
+    });
+
+    test('returns false for JSON scalars (number, bool, string)', () async {
+      expect(await BillingCountry.updateFromRemote(() async => '42'), isFalse);
+      expect(await BillingCountry.updateFromRemote(() async => 'true'), isFalse);
+      expect(await BillingCountry.updateFromRemote(() async => '"US"'), isFalse);
+    });
+
+    test('an empty array in the payload clears that store', () async {
+      final bool ok = await BillingCountry.updateFromRemote(
+        () async => '{"playStore":[]}',
+      );
+      expect(ok, isTrue);
+      expect(BillingCountry.playStoreSupportedCountries, isEmpty);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('normalizeToAlpha2 (exhaustive map)', () {
+    test('every alpha-3 map key round-trips to its alpha-2 value', () {
+      for (final MapEntry<String, String> e in kAlpha3ToAlpha2.entries) {
+        expect(normalizeToAlpha2(e.key), e.value, reason: e.key);
+        expect(normalizeToAlpha2(e.key.toLowerCase()), e.value, reason: e.key);
+      }
+    });
+
+    test('every alpha-2 value passes straight through', () {
+      for (final String v in kAlpha3ToAlpha2.values) {
+        expect(normalizeToAlpha2(v), v, reason: v);
+        expect(normalizeToAlpha2(v.toLowerCase()), v, reason: v);
+      }
+    });
+
+    test('a 2-char non-letter input passes through unchanged (by length)', () {
+      // Documents the length-only rule: normalize does not validate letters.
+      expect(normalizeToAlpha2('12'), '12');
+      expect(normalizeToAlpha2('U1'), 'U1');
+    });
+
+    test('an unassigned 3-letter code returns null', () {
+      expect(normalizeToAlpha2('XYZ'), isNull);
+      expect(normalizeToAlpha2('AAA'), isNull);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('getCountryCode (extra normalization)', () {
+    late MockBillingCountryPlatform fake;
+
+    setUp(() {
+      fake = MockBillingCountryPlatform();
+      BillingCountryPlatform.instance = fake;
+    });
+
+    test('trims whitespace around the raw platform code', () async {
+      BillingCountry.debugStoreOverride = BillingStore.appStore;
+      fake.code = '  USA  ';
+      expect(await BillingCountry.getCountryCode(), 'US');
+    });
+
+    test('uppercases a lowercase Android alpha-2', () async {
+      BillingCountry.debugStoreOverride = BillingStore.playStore;
+      fake.code = 'in';
+      expect(await BillingCountry.getCountryCode(), 'IN');
+    });
+
+    test('returns null for a blank platform code', () async {
+      BillingCountry.debugStoreOverride = BillingStore.appStore;
+      fake.code = '   ';
+      expect(await BillingCountry.getCountryCode(), isNull);
+    });
+
+    test('calls the platform exactly once per invocation', () async {
+      BillingCountry.debugStoreOverride = BillingStore.appStore;
+      fake.code = 'USA';
+      await BillingCountry.getCountryCode();
+      await BillingCountry.getCountryCode();
+      expect(fake.calls, 2);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('setSupportedCountries (clearing / overwrite)', () {
+    test('an empty set clears a store', () {
+      BillingCountry.setSupportedCountries(appStore: <String>{});
+      expect(BillingCountry.appStoreSupportedCountries, isEmpty);
+    });
+
+    test('overwrites rather than merges the previous list', () {
+      BillingCountry.setSupportedCountries(playStore: <String>{'BR'});
+      BillingCountry.setSupportedCountries(playStore: <String>{'FR'});
+      expect(BillingCountry.playStoreSupportedCountries, <String>{'FR'});
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('updateFromJson (extra edge cases)', () {
+    test('returns true when the only key is an empty array', () {
+      expect(
+        BillingCountry.updateFromJson(<String, dynamic>{'appStore': <dynamic>[]}),
+        isTrue,
+      );
+      expect(BillingCountry.appStoreSupportedCountries, isEmpty);
+    });
+
+    test('both empty arrays clear both stores', () {
+      BillingCountry.updateFromJson(<String, dynamic>{
+        'appStore': <dynamic>[],
+        'playStore': <dynamic>[],
+      });
+      expect(BillingCountry.appStoreSupportedCountries, isEmpty);
+      expect(BillingCountry.playStoreSupportedCountries, isEmpty);
+    });
+
+    test('one store cleared while the other is populated', () {
+      BillingCountry.updateFromJson(<String, dynamic>{
+        'appStore': <dynamic>[],
+        'playStore': <dynamic>['in'],
+      });
+      expect(BillingCountry.appStoreSupportedCountries, isEmpty);
+      expect(BillingCountry.playStoreSupportedCountries, <String>{'IN'});
+    });
+
+    test('ignores numbers, bools and nested collections in a list', () {
+      BillingCountry.updateFromJson(<String, dynamic>{
+        'appStore': <dynamic>['US', 1, 2.5, true, <String>['nope'], null],
+      });
+      expect(BillingCountry.appStoreSupportedCountries, <String>{'US'});
+    });
+
+    test('trims whitespace inside string entries', () {
+      BillingCountry.updateFromJson(<String, dynamic>{
+        'playStore': <dynamic>[' in ', '  ru'],
+      });
+      expect(BillingCountry.playStoreSupportedCountries, <String>{'IN', 'RU'});
+    });
+
+    test('a null value for a key is treated as absent', () {
+      final bool ok = BillingCountry.updateFromJson(<String, dynamic>{
+        'appStore': null,
+        'playStore': <dynamic>['BR'],
+      });
+      expect(ok, isTrue);
+      expect(
+        BillingCountry.appStoreSupportedCountries,
+        BillingCountry.defaultAppStoreCountries,
+      );
+    });
+
+    test('an empty map returns false and changes nothing', () {
+      expect(BillingCountry.updateFromJson(<String, dynamic>{}), isFalse);
+      expect(
+        BillingCountry.appStoreSupportedCountries,
+        BillingCountry.defaultAppStoreCountries,
+      );
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  group('config feeds the gating logic (integration)', () {
+    late MockBillingCountryPlatform fake;
+
+    setUp(() {
+      fake = MockBillingCountryPlatform();
+      BillingCountryPlatform.instance = fake;
+    });
+
+    test('isExternalPaymentSupported reflects setSupportedCountries', () {
+      BillingCountry.debugStoreOverride = BillingStore.appStore;
+      expect(BillingCountry.isExternalPaymentSupported('CA'), isFalse);
+      BillingCountry.setSupportedCountries(appStore: <String>{'CA'});
+      expect(BillingCountry.isExternalPaymentSupported('CA'), isTrue);
+      expect(BillingCountry.isExternalPaymentSupported('US'), isFalse);
+    });
+
+    test('clearing a store makes every code unsupported', () {
+      BillingCountry.debugStoreOverride = BillingStore.playStore;
+      BillingCountry.setSupportedCountries(playStore: <String>{});
+      expect(BillingCountry.isExternalPaymentSupported('IN'), isFalse);
+    });
+
+    test('isExternalPaymentSupportedHere is true for a Play Store match', () async {
+      BillingCountry.debugStoreOverride = BillingStore.playStore;
+      fake.code = 'IND'; // -> IN, in Play Store default list
+      expect(await BillingCountry.isExternalPaymentSupportedHere(), isTrue);
+    });
+
+    test('updateFromJson then isExternalPaymentSupportedHere honours it', () async {
+      BillingCountry.debugStoreOverride = BillingStore.appStore;
+      fake.code = 'CAN'; // -> CA, not in defaults
+      expect(await BillingCountry.isExternalPaymentSupportedHere(), isFalse);
+      BillingCountry.updateFromJson(<String, dynamic>{
+        'appStore': <dynamic>['ca'],
+      });
+      expect(await BillingCountry.isExternalPaymentSupportedHere(), isTrue);
+    });
+
+    test('updateFromRemote then gating reflects the remote config', () async {
+      BillingCountry.debugStoreOverride = BillingStore.playStore;
+      fake.code = 'BRA'; // -> BR
+      expect(await BillingCountry.isExternalPaymentSupportedHere(), isFalse);
+      await BillingCountry.updateFromRemote(
+        () async => '{"playStore":["br"]}',
+      );
+      expect(await BillingCountry.isExternalPaymentSupportedHere(), isTrue);
+    });
   });
 }
