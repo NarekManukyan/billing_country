@@ -1,3 +1,9 @@
+## 1.0.1
+
+* Refine pub.dev topics: drop platform-name tags (`ios`, `android`) in favor of
+  `payments` and `monetization`.
+* Metadata-only release; no API or behavior changes.
+
 ## 1.0.0
 
 * Initial stable release.
