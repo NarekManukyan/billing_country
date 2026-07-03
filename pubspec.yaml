@@ -9,8 +9,8 @@ topics:
   - in-app-purchase
   - storefront
   - billing
-  - ios
-  - android
+  - payments
+  - monetization
 
 environment:
   sdk: ^3.12.0
