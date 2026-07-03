@@ -1,6 +1,6 @@
-## 0.0.1
+## 1.0.0
 
-* Initial release.
+* Initial stable release.
 * Cross-platform billing storefront country:
   * iOS — App Store storefront via StoreKit (`Storefront.current` /
     `SKPaymentQueue.storefront`).

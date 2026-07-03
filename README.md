@@ -32,7 +32,7 @@ region on both platforms behind one API.
 
 ```yaml
 dependencies:
-  billing_country: ^0.0.1
+  billing_country: ^1.0.0
 ```
 
 - **iOS**: minimum iOS 13 (StoreKit `Storefront.current` is used on iOS 15+,

@@ -1,6 +1,6 @@
 name: billing_country
 description: "Cross-platform Flutter plugin to get the App Store / Google Play billing country and gate third-party payments."
-version: 0.0.1
+version: 1.0.0
 homepage: https://github.com/NarekManukyan/billing_country
 repository: https://github.com/NarekManukyan/billing_country
 issue_tracker: https://github.com/NarekManukyan/billing_country/issues
