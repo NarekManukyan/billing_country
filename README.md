@@ -32,13 +32,25 @@ region on both platforms behind one API.
 
 ```yaml
 dependencies:
-  billing_country: ^1.0.0
+  billing_country: ^1.1.0
 ```
 
 - **iOS**: minimum iOS 13 (StoreKit `Storefront.current` is used on iOS 15+,
   with an `SKPaymentQueue` fallback below that).
-- **Android**: bundles Google Play Billing Library (`7.1.1` by default; adjust
-  in `android/build.gradle.kts` if your app needs another version). `minSdk 24`.
+- **Android**: bundles Google Play Billing Library `9.1.0` by default, which
+  satisfies Google Play's "Billing Library 8.0.0 or later" requirement (enforced
+  for app updates from Aug 31, 2026). `minSdk 24`.
+
+  To pin a different version, add this to your app's
+  `android/gradle.properties` — no fork needed:
+
+  ```properties
+  billingCountryBillingVersion=8.0.0
+  ```
+
+  If another plugin in your app (e.g. `in_app_purchase`) also bundles the
+  billing library, Gradle resolves to the highest requested version, so keep
+  that one on 8.0.0+ too.
 
 ## Usage
 

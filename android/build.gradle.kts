@@ -71,10 +71,19 @@ kotlin {
     }
 }
 
+// Google Play Billing Library version. Google Play requires 8.0.0+ for app
+// updates from Aug 31, 2026, so the default tracks the latest 9.x. Apps that
+// need a different version can override it without forking, by adding
+//   billingCountryBillingVersion=9.1.0
+// to the app's `android/gradle.properties`.
+val billingVersion: String =
+    (project.findProperty("billingCountryBillingVersion") as String?)
+        ?.takeIf { it.isNotBlank() }
+        ?: "9.1.0"
+
 dependencies {
-    // Google Play Billing Library — provides getBillingConfigAsync() for the
-    // user's Play billing country. Bump as needed for your app's target.
-    implementation("com.android.billingclient:billing:7.1.1")
+    // Provides getBillingConfigAsync() for the user's Play billing country.
+    implementation("com.android.billingclient:billing:$billingVersion")
 
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.mockito:mockito-core:5.0.0")
